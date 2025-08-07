@@ -1,0 +1,10 @@
+{
+  "sentiment_simple": {
+    "model_class": "sklearn",
+    "model_file": "simple_classifier.pkl",
+    "vectorizer": "tfidf",
+    "features": ["word_ngrams", "char_ngrams"],
+    "max_features": 1000,
+    "cpu_only": true
+  }
+}

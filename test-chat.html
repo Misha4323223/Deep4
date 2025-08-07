@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Chat Test</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f0f0f0; }
+        .container { max-width: 800px; margin: 0 auto; height: 100vh; display: flex; flex-direction: column; background: white; }
+        .header { padding: 20px; background: #4a90e2; color: white; text-align: center; }
+        .messages { flex: 1; padding: 20px; overflow-y: auto; }
+        .message { margin-bottom: 15px; padding: 10px 15px; border-radius: 18px; max-width: 70%; }
+        .user { background: #4a90e2; color: white; margin-left: auto; text-align: right; }
+        .assistant { background: #e5e5ea; color: black; }
+        .input-area { padding: 20px; background: #f8f8f8; display: flex; gap: 10px; }
+        input { flex: 1; padding: 12px; border: 1px solid #ddd; border-radius: 25px; outline: none; }
+        button { padding: 12px 24px; background: #4a90e2; color: white; border: none; border-radius: 25px; cursor: pointer; }
+        button:hover { background: #357abd; }
+        .loading { color: #666; font-style: italic; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🤖 AI Chat - DeepPavlov</h1>
+            <p>Тестовый интерфейс для общения с AI</p>
+        </div>
+        
+        <div class="messages" id="messages">
+            <div class="message assistant">
+                Привет! Я AI-помощник на основе DeepPavlov. Как дела? Чем могу помочь?
+            </div>
+        </div>
+        
+        <div class="input-area">
+            <input type="text" id="messageInput" placeholder="Напишите сообщение..." />
+            <button onclick="sendMessage()">Отправить</button>
+        </div>
+    </div>
+
+    <script>
+        const messagesDiv = document.getElementById('messages');
+        const messageInput = document.getElementById('messageInput');
+        let isLoading = false;
+
+        function addMessage(content, isUser = false) {
+            const messageDiv = document.createElement('div');
+            messageDiv.className = `message ${isUser ? 'user' : 'assistant'}`;
+            messageDiv.textContent = content;
+            messagesDiv.appendChild(messageDiv);
+            messagesDiv.scrollTop = messagesDiv.scrollHeight;
+        }
+
+        async function sendMessage() {
+            const message = messageInput.value.trim();
+            if (!message || isLoading) return;
+
+            addMessage(message, true);
+            messageInput.value = '';
+            isLoading = true;
+
+            // Показываем индикатор загрузки
+            const loadingDiv = document.createElement('div');
+            loadingDiv.className = 'message assistant loading';
+            loadingDiv.textContent = 'AI думает...';
+            messagesDiv.appendChild(loadingDiv);
+            messagesDiv.scrollTop = messagesDiv.scrollHeight;
+
+            try {
+                const response = await fetch('http://localhost:3001/api/chat', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ message })
+                });
+
+                const data = await response.json();
+                
+                // Удаляем индикатор загрузки
+                messagesDiv.removeChild(loadingDiv);
+                
+                if (response.ok) {
+                    addMessage(data.response);
+                } else {
+                    addMessage('Извините, произошла ошибка: ' + (data.error || 'Неизвестная ошибка'));
+                }
+            } catch (error) {
+                messagesDiv.removeChild(loadingDiv);
+                addMessage('Ошибка подключения к серверу: ' + error.message);
+            }
+
+            isLoading = false;
+        }
+
+        // Отправка по Enter
+        messageInput.addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                sendMessage();
+            }
+        });
+
+        // Фокус на поле ввода
+        messageInput.focus();
+    </script>
+</body>
+</html>

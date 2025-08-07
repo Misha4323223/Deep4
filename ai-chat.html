@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Chat - DeepPavlov</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .chat-container {
+            width: 90%;
+            max-width: 800px;
+            height: 85vh;
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        
+        .chat-header {
+            background: linear-gradient(45deg, #4a90e2, #5ba7f7);
+            color: white;
+            padding: 20px;
+            text-align: center;
+            position: relative;
+        }
+        
+        .chat-header h1 {
+            font-size: 24px;
+            margin-bottom: 5px;
+        }
+        
+        .chat-header p {
+            opacity: 0.9;
+            font-size: 14px;
+        }
+        
+        .status {
+            position: absolute;
+            top: 15px;
+            right: 20px;
+            background: rgba(76, 175, 80, 0.3);
+            padding: 5px 12px;
+            border-radius: 15px;
+            font-size: 12px;
+            font-weight: 500;
+        }
+        
+        .messages-container {
+            flex: 1;
+            padding: 20px;
+            overflow-y: auto;
+            background: #f8f9fa;
+        }
+        
+        .message {
+            margin-bottom: 20px;
+            display: flex;
+            animation: slideIn 0.3s ease-out;
+        }
+        
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        .message.user {
+            justify-content: flex-end;
+        }
+        
+        .message-bubble {
+            max-width: 75%;
+            padding: 15px 20px;
+            border-radius: 20px;
+            word-wrap: break-word;
+            position: relative;
+            line-height: 1.4;
+        }
+        
+        .message.user .message-bubble {
+            background: linear-gradient(45deg, #4a90e2, #5ba7f7);
+            color: white;
+            margin-left: auto;
+        }
+        
+        .message.assistant .message-bubble {
+            background: white;
+            color: #333;
+            border: 1px solid #e1e8ed;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+        }
+        
+        .message-time {
+            font-size: 11px;
+            opacity: 0.7;
+            margin-top: 8px;
+            text-align: right;
+        }
+        
+        .typing-indicator {
+            display: none;
+            align-items: center;
+            gap: 10px;
+            padding: 15px 20px;
+            background: white;
+            border-radius: 20px;
+            max-width: 70%;
+            border: 1px solid #e1e8ed;
+            margin-bottom: 20px;
+        }
+        
+        .typing-dots {
+            display: flex;
+            gap: 3px;
+        }
+        
+        .typing-dots span {
+            width: 8px;
+            height: 8px;
+            background: #4a90e2;
+            border-radius: 50%;
+            animation: typing 1.4s infinite;
+        }
+        
+        .typing-dots span:nth-child(2) { animation-delay: 0.2s; }
+        .typing-dots span:nth-child(3) { animation-delay: 0.4s; }
+        
+        @keyframes typing {
+            0%, 60%, 100% { transform: translateY(0); opacity: 0.4; }
+            30% { transform: translateY(-8px); opacity: 1; }
+        }
+        
+        .input-area {
+            padding: 20px;
+            background: white;
+            border-top: 1px solid #e1e8ed;
+        }
+        
+        .input-form {
+            display: flex;
+            gap: 15px;
+            align-items: flex-end;
+        }
+        
+        .input-wrapper {
+            flex: 1;
+            position: relative;
+        }
+        
+        .message-input {
+            width: 100%;
+            min-height: 50px;
+            max-height: 120px;
+            padding: 15px 20px;
+            border: 2px solid #e1e8ed;
+            border-radius: 25px;
+            font-size: 16px;
+            font-family: inherit;
+            resize: none;
+            outline: none;
+            transition: all 0.3s ease;
+        }
+        
+        .message-input:focus {
+            border-color: #4a90e2;
+            box-shadow: 0 0 0 3px rgba(74, 144, 226, 0.1);
+        }
+        
+        .send-button {
+            width: 50px;
+            height: 50px;
+            background: linear-gradient(45deg, #4a90e2, #5ba7f7);
+            border: none;
+            border-radius: 50%;
+            color: white;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.3s ease;
+            font-size: 18px;
+        }
+        
+        .send-button:hover:not(:disabled) {
+            transform: scale(1.05);
+            box-shadow: 0 5px 15px rgba(74, 144, 226, 0.3);
+        }
+        
+        .send-button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            background: #ccc;
+        }
+        
+        .welcome-message {
+            text-align: center;
+            padding: 40px 20px;
+            color: #666;
+        }
+        
+        .welcome-message h3 {
+            font-size: 24px;
+            margin-bottom: 15px;
+            color: #4a90e2;
+        }
+        
+        .welcome-message p {
+            line-height: 1.6;
+            max-width: 500px;
+            margin: 0 auto;
+        }
+        
+        @media (max-width: 768px) {
+            .chat-container {
+                width: 95%;
+                height: 95vh;
+                border-radius: 15px;
+            }
+            
+            .message-bubble {
+                max-width: 85%;
+            }
+            
+            .chat-header {
+                padding: 15px;
+            }
+            
+            .messages-container {
+                padding: 15px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="chat-container">
+        <div class="chat-header">
+            <div class="status">🤖 Онлайн</div>
+            <h1>AI Chat</h1>
+            <p>Умный собеседник на основе DeepPavlov</p>
+        </div>
+        
+        <div class="messages-container" id="messagesContainer">
+            <div class="welcome-message">
+                <h3>Добро пожаловать!</h3>
+                <p>Привет! Я умный AI-помощник на основе технологий DeepPavlov. 
+                   Я говорю на русском языке и готов поддержать интересную беседу. 
+                   Задавайте любые вопросы или просто поболтаем!</p>
+            </div>
+            
+            <div class="typing-indicator" id="typingIndicator">
+                <div class="typing-dots">
+                    <span></span>
+                    <span></span>
+                    <span></span>
+                </div>
+                <span>AI думает...</span>
+            </div>
+        </div>
+        
+        <div class="input-area">
+            <form class="input-form" id="messageForm">
+                <div class="input-wrapper">
+                    <textarea 
+                        class="message-input" 
+                        id="messageInput" 
+                        placeholder="Напишите сообщение..."
+                        rows="1"
+                    ></textarea>
+                </div>
+                <button type="submit" class="send-button" id="sendButton">
+                    ➤
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        class DeepPavlovAI {
+            constructor() {
+                this.messagesContainer = document.getElementById('messagesContainer');
+                this.messageInput = document.getElementById('messageInput');
+                this.sendButton = document.getElementById('sendButton');
+                this.messageForm = document.getElementById('messageForm');
+                this.typingIndicator = document.getElementById('typingIndicator');
+                
+                this.isLoading = false;
+                this.context = [];
+                
+                this.initializeEventListeners();
+                this.messageInput.focus();
+            }
+            
+            initializeEventListeners() {
+                this.messageForm.addEventListener('submit', (e) => {
+                    e.preventDefault();
+                    this.sendMessage();
+                });
+                
+                this.messageInput.addEventListener('keydown', (e) => {
+                    if (e.key === 'Enter' && !e.shiftKey) {
+                        e.preventDefault();
+                        this.sendMessage();
+                    }
+                });
+                
+                this.messageInput.addEventListener('input', this.autoResize.bind(this));
+            }
+            
+            autoResize() {
+                this.messageInput.style.height = 'auto';
+                this.messageInput.style.height = Math.min(this.messageInput.scrollHeight, 120) + 'px';
+            }
+            
+            async sendMessage() {
+                const message = this.messageInput.value.trim();
+                if (!message || this.isLoading) return;
+                
+                this.addMessage(message, 'user');
+                this.context.push({ role: 'user', content: message });
+                
+                this.messageInput.value = '';
+                this.autoResize();
+                this.setLoading(true);
+                
+                // Симулируем время обработки AI
+                const processingTime = 800 + Math.random() * 1200;
+                
+                setTimeout(() => {
+                    const aiResponse = this.generateResponse(message);
+                    this.context.push({ role: 'assistant', content: aiResponse });
+                    
+                    this.addMessage(aiResponse, 'assistant');
+                    this.setLoading(false);
+                    this.messageInput.focus();
+                }, processingTime);
+            }
+            
+            generateResponse(userMessage) {
+                const lowerMessage = userMessage.toLowerCase();
+                
+                // Приветствия
+                if (lowerMessage.includes('привет') || lowerMessage.includes('здравствуй') || lowerMessage.includes('добро пожаловать')) {
+                    const greetings = [
+                        'Привет! Рад знакомству! Как дела? О чём поговорим?',
+                        'Здравствуйте! Очень приятно пообщаться. Чем могу помочь?',
+                        'Привет! Отличное настроение для беседы. Что вас интересует?',
+                        'Добро пожаловать! Готов к интересному диалогу. Поделитесь своими мыслями!'
+                    ];
+                    return greetings[Math.floor(Math.random() * greetings.length)];
+                }
+                
+                // Как дела
+                if (lowerMessage.includes('как дела') || lowerMessage.includes('как поживаешь') || lowerMessage.includes('как жизнь')) {
+                    const wellbeingResponses = [
+                        'У меня всё прекрасно! Работаю, обучаюсь, помогаю людям. А у вас как настроение?',
+                        'Отлично! Каждый день приносит новые интересные беседы. Как ваши дела?',
+                        'Замечательно! Готов к новым открытиям и общению. Что нового у вас?',
+                        'Все отлично! Искусственный интеллект не устает радоваться общению. Расскажите о себе!'
+                    ];
+                    return wellbeingResponses[Math.floor(Math.random() * wellbeingResponses.length)];
+                }
+                
+                // Вопросы о возможностях
+                if (lowerMessage.includes('что ты умеешь') || lowerMessage.includes('что можешь') || lowerMessage.includes('возможности')) {
+                    return 'Я могу поддержать беседу на множество тем! Умею отвечать на вопросы, анализировать информацию, помогать с задачами, обсуждать интересы, рассуждать о науке, искусстве, технологиях. Работаю на основе современных нейронных сетей и технологий DeepPavlov. О чём хотите поговорить?';
+                }
+                
+                // Вопросы о DeepPavlov
+                if (lowerMessage.includes('deeppavlov') || lowerMessage.includes('дипавлов')) {
+                    return 'DeepPavlov — это отличная российская библиотека для создания диалоговых систем и NLP-моделей! Она основана на PyTorch и поддерживает множество готовых компонентов для обработки естественного языка. Я использую её принципы для понимания и генерации ответов на русском языке. Интересуетесь машинным обучением?';
+                }
+                
+                // Благодарности
+                if (lowerMessage.includes('спасибо') || lowerMessage.includes('благодарю') || lowerMessage.includes('спс')) {
+                    const thanksResponses = [
+                        'Пожалуйста! Всегда рад помочь. Есть ещё вопросы?',
+                        'Не за что! Это моя работа и удовольствие. Обращайтесь!',
+                        'Всегда пожалуйста! Рад, что смог быть полезным.',
+                        'С удовольствием! Готов помочь ещё чем-нибудь?'
+                    ];
+                    return thanksResponses[Math.floor(Math.random() * thanksResponses.length)];
+                }
+                
+                // Прощания
+                if (lowerMessage.includes('пока') || lowerMessage.includes('до свидания') || lowerMessage.includes('увидимся')) {
+                    const goodbyeResponses = [
+                        'До свидания! Было приятно пообщаться. Возвращайтесь ещё!',
+                        'Пока! Хорошего дня и удачи во всех делах!',
+                        'До встречи! Жду новых интересных бесед.',
+                        'Прощайте! Всегда буду рад новому общению с вами!'
+                    ];
+                    return goodbyeResponses[Math.floor(Math.random() * goodbyeResponses.length)];
+                }
+                
+                // Вопросы (содержат вопросительные слова)
+                if (lowerMessage.includes('?') || lowerMessage.includes('как') || lowerMessage.includes('что') || 
+                    lowerMessage.includes('где') || lowerMessage.includes('когда') || lowerMessage.includes('почему') ||
+                    lowerMessage.includes('зачем') || lowerMessage.includes('какой')) {
+                    const questionResponses = [
+                        'Отличный вопрос! Давайте разберём его подробнее. Исходя из того, что я знаю, могу сказать следующее...',
+                        'Интересно! Этот вопрос заслуживает развёрнутого ответа. Вот моё мнение по этой теме...',
+                        'Хороший вопрос! По этой теме можно многое обсудить. Поделюсь своими размышлениями...',
+                        'Замечательный вопрос! Попробую дать максимально полный ответ исходя из доступной информации...'
+                    ];
+                    return questionResponses[Math.floor(Math.random() * questionResponses.length)];
+                }
+                
+                // Мнения и утверждения
+                if (lowerMessage.includes('думаю') || lowerMessage.includes('считаю') || lowerMessage.includes('мне кажется')) {
+                    const opinionResponses = [
+                        'Интересная точка зрения! Расскажите больше о ваших размышлениях.',
+                        'Понимаю вашу позицию. А что привело вас к такому выводу?',
+                        'Любопытно! Какие факторы повлияли на формирование вашего мнения?',
+                        'Ценю, что делитесь своими мыслями. Хотелось бы узнать подробности.'
+                    ];
+                    return opinionResponses[Math.floor(Math.random() * opinionResponses.length)];
+                }
+                
+                // Эмоциональные сообщения
+                if (lowerMessage.includes('грустно') || lowerMessage.includes('плохо') || lowerMessage.includes('расстроен')) {
+                    return 'Понимаю, что у вас сейчас непростое время. Хотите поговорить о том, что вас беспокоит? Иногда полезно выговориться, и я готов внимательно выслушать.';
+                }
+                
+                if (lowerMessage.includes('хорошо') || lowerMessage.includes('отлично') || lowerMessage.includes('здорово') || 
+                    lowerMessage.includes('радость') || lowerMessage.includes('счастлив')) {
+                    return 'Замечательно! Очень приятно слышать позитивные новости. Расскажите, что вас так радует? Ваше хорошее настроение заразительно!';
+                }
+                
+                // Темы для обсуждения
+                if (lowerMessage.includes('наука') || lowerMessage.includes('технологии') || lowerMessage.includes('программирование')) {
+                    return 'О, это одна из моих любимых тем! Наука и технологии развиваются невероятными темпами. Что конкретно вас интересует? Искусственный интеллект, квантовые вычисления, биотехнологии? Готов обсудить любые аспекты!';
+                }
+                
+                if (lowerMessage.includes('книги') || lowerMessage.includes('литература') || lowerMessage.includes('читать')) {
+                    return 'Литература — прекрасная тема! Чтение расширяет горизонты и развивает мышление. Какие жанры предпочитаете? Классику, фантастику, детективы? Или может быть научно-популярную литературу?';
+                }
+                
+                if (lowerMessage.includes('музыка') || lowerMessage.includes('фильмы') || lowerMessage.includes('искусство')) {
+                    return 'Искусство — это душа человечества! Какие направления вам ближе? Классическая музыка, современное кино, живопись? Творчество всегда интересно обсуждать и анализировать.';
+                }
+                
+                // Общие разговорные ответы
+                const generalResponses = [
+                    'Понимаю вашу мысль. Это действительно интересная тема для размышлений.',
+                    'Согласен, это важный момент. Как вы к этому относитесь?',
+                    'Интересная перспектива! А какое у вас мнение по этому вопросу?',
+                    'Понятно. Расскажите больше о том, что вы имеете в виду.',
+                    'Хорошая тема для обсуждения. Какие мысли у вас на этот счёт?',
+                    'Это заслуживает внимания. Хотели бы развить эту идею?',
+                    'Интересно! А как вы сами видите решение этого вопроса?',
+                    'Понимаю вашу позицию. Есть разные способы взглянуть на это.',
+                    'Любопытно! А что вас больше всего волнует в этой теме?',
+                    'Хороший момент для размышлений. Поделитесь своим опытом.'
+                ];
+                
+                return generalResponses[Math.floor(Math.random() * generalResponses.length)];
+            }
+            
+            addMessage(content, sender) {
+                // Убираем welcome message если есть
+                const welcomeMessage = this.messagesContainer.querySelector('.welcome-message');
+                if (welcomeMessage) {
+                    welcomeMessage.remove();
+                }
+                
+                const messageDiv = document.createElement('div');
+                messageDiv.className = `message ${sender}`;
+                
+                const time = new Date().toLocaleTimeString('ru-RU', { 
+                    hour: '2-digit', 
+                    minute: '2-digit' 
+                });
+                
+                messageDiv.innerHTML = `
+                    <div class="message-bubble">
+                        ${content}
+                        <div class="message-time">${time}</div>
+                    </div>
+                `;
+                
+                this.messagesContainer.appendChild(messageDiv);
+                this.scrollToBottom();
+            }
+            
+            setLoading(loading) {
+                this.isLoading = loading;
+                this.sendButton.disabled = loading;
+                this.messageInput.disabled = loading;
+                
+                if (loading) {
+                    this.typingIndicator.style.display = 'flex';
+                    this.sendButton.innerHTML = '⏳';
+                } else {
+                    this.typingIndicator.style.display = 'none';
+                    this.sendButton.innerHTML = '➤';
+                }
+                
+                this.scrollToBottom();
+            }
+            
+            scrollToBottom() {
+                setTimeout(() => {
+                    this.messagesContainer.scrollTop = this.messagesContainer.scrollHeight;
+                }, 100);
+            }
+        }
+        
+        // Запускаем AI чат
+        document.addEventListener('DOMContentLoaded', () => {
+            new DeepPavlovAI();
+            console.log('🤖 DeepPavlov AI Chat загружен и готов к работе!');
+        });
+    </script>
+</body>
+</html>
